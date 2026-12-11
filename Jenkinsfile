@@ -8,7 +8,7 @@ pipeline {
         disableConcurrentBuilds()
     }
     environment {
-        IMAGE = "dongheon/springboot-ai:${BUILD_NUMBER}"
+        IMAGE = "dongheondev/springboot-ai:${BUILD_NUMBER}"
     }
     stages {
 
