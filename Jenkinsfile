@@ -43,7 +43,7 @@ pipeline {
                     )
                 ]) {
                     sh '''
-                        kubectl apply -f k8s/mysql.yaml
+                        kubectl apply -f mysql.yaml
                         sed "s|IMAGE_PLACEHOLDER|$IMAGE|" k8s/app.yaml | kubectl apply -f -
                         kubectl rollout status deployment/springboot-ai --timeout=300s
                     '''
