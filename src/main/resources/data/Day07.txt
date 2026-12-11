@@ -1,0 +1,294 @@
+Day07
+
+1. SpringJDBC 와 SpringJDBC02 의 프로젝트 구조를 비교하고 JavaConfig 기반 Bean 설정과 XML 기반 Bean 설정 방식의 차이를 이해하고 구현할 수 있다.
+
+2. applicationContext.xml 과 db.properties 를 활용하여 데이터베이스 접속 정보와 Bean 설정을 분리하고 DataSource 및 JdbcTemplate의 의존관계를 설정 할 수 있다.
+
+3. 저장 프로시저 호출 방식과 SQL 직접 실행 방식의 차이를 이해하고 DAO 인터페이스의 SQL 상수와 JdbcTemplate 을 활용하여 CRUD 를 구현할 수 있다.
+
+4. MVC 패턴 기반의 View -> Controller -> Service -> DAO -> DB 구조를 이해하고 RowMapper 와 람다식을 활용하여 조회 결과를 Java 객체로 맵핑할 수 있다.
+
+5. XML 기반의 <tx:annotation-driven> 과 @Transactional 을 활용하여 선언적 트랜잭션 관리를 구현하고 Service 계층에서 데이터 처리의 원자성과 일관성을 유지할 수 있다.
+
+-----
+
+@ SpringJDBC
+# notice.txt
+
+SpringJDBC
+1) Java Config 로 DataSource, JDBCTemplate, 트랜잭션을 직접 등록하고, 저장 프로시저를 호출해 성적을 처리하는 로직
+2) DB 연결을 가장 낮은 추상화 단계로 설계, AppConfig 에서 DataSource, JDBCTemplate, PlatformTransactionManager를 @Bean 으로 등록하고, DAO 에서 SQL 대신 저장 프로시저 이름만 호출한다.
+   서비스 계층에서는 총점, 평균, 학점을 계산하고 @Transactional 로 묶어, 콘솔에서 성적을 CRUD 실행하는 로직이다.
+3) VO {입력 데이터 전달} | Entity {DB 레코드} | DTO {목적에 맞는 필드만 추출, 계층 간 데이터 전송}
+
+* VO : Value Object - 값 기반 불변객체
+  Entity : 식별자 (@Id) + 생명주기 (Lifecycle -생성자, 소멸자- ) + 객체
+
+ScoreVO : 생성자로 값(국어, 영어, 수학, 번호)을 받아 리턴하는(getter) 구조 | 조회 삭제 ScoreVO(no), 삽입 수정 ScoreVO(no, kor, eng, math)
+ScoreEntity : ScoreServiceImpl.createEntityFromVO(ScoreVO vo) 에서 계산된 총점, 평균, 학점을 저장해서(setter) { = Business logic}
+	      빈 객체를 통해 값 전달 한 다음 전체 필드를 DAO 리턴하는 구조
+
+
+@ 03.Spring_Data_Web.pdf
+# page.20
+
+batchUpdate -> SpringJDBC.ScoreDaoImpl.test();
+
+(
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/JdbcTemplate.html#batchUpdate(java.lang.String,java.util.Collection,int,org.springframework.jdbc.core.ParameterizedPreparedStatementSetter)
+
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/ParameterizedPreparedStatementSetter.html
+
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/JdbcTemplate.html#batchUpdate(org.springframework.jdbc.core.PreparedStatementCreator,org.springframework.jdbc.core.BatchPreparedStatementSetter,org.springframework.jdbc.support.KeyHolder)
+)
+
+    // 배치 처리 확인 해보자. 다중 sql
+    public int[][] test01(List<ScoreEntity> scoreList) {
+        int[][] res = jdbcTemplate.batchUpdate(
+                SQL_INS,
+                scoreList,
+                scoreList.size(),
+                (PreparedStatement ps, ScoreEntity entity) -> {
+                    ps.setInt(1, entity.getNo());
+                    ps.setInt(2, entity.getKor());
+                    ps.setInt(3, entity.getEng());
+                    ps.setInt(4, entity.getMat());
+                    ps.setInt(5, entity.getTot());
+                    ps.setDouble(6, entity.getAvg());
+                    ps.setString(7, entity.getGrade());
+                }
+        );
+        return res;
+    }
+    public int[][] test02(List<ScoreEntity> scoreList) {
+        /*
+        ParameterizedPreparedStatementSetter<ScoreEntity> setter =
+                new ParameterizedPreparedStatementSetter<ScoreEntity>() {
+                    @Override
+                    public void setValues(PreparedStatement ps, ScoreEntity entity) throws SQLException {
+                        ps.setInt(1, entity.getNo());
+                        ps.setInt(2, entity.getKor());
+                        ps.setInt(3, entity.getEng());
+                        ps.setInt(4, entity.getMat());
+                        ps.setInt(5, entity.getTot());
+                        ps.setDouble(6, entity.getAvg());
+                        ps.setString(7, entity.getGrade());
+
+                    }
+                };
+        */
+        ParameterizedPreparedStatementSetter<ScoreEntity> setter = (PreparedStatement ps, ScoreEntity entity) -> {
+            ps.setInt(1, entity.getNo());
+            ps.setInt(2, entity.getKor());
+            ps.setInt(3, entity.getEng());
+            ps.setInt(4, entity.getMat());
+            ps.setInt(5, entity.getTot());
+            ps.setDouble(6, entity.getAvg());
+            ps.setString(7, entity.getGrade());
+        };
+        /*
+        public <T> int[][] batchUpdate(
+        String sql,
+        java.util.Collection<T> batchArgs,
+        int batchSize,
+        org.springframework.jdbc.core.ParameterizedPreparedStatementSetter<T> pss
+        )
+        throws org.springframework.dao.DataAccessException
+         */
+
+        return jdbcTemplate.batchUpdate(
+                SQL_INS,
+                scoreList,
+                scoreList.size(),
+                setter
+        );
+    }
+
+    /*
+        public int[] batchUpdate(PreparedStatementCreator psc,
+        BatchPreparedStatementSetter pss,
+        KeyHolder generatedKeyHolder)
+                      throws DataAccessException
+     */
+
+    public int[] test03(List<ScoreEntity> scoreList) {
+        PreparedStatementCreator psc = (conn) -> conn.prepareStatement(SQL_INS, Statement.RETURN_GENERATED_KEYS);
+        BatchPreparedStatementSetter pss = new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                ScoreEntity entity = scoreList.get(i);
+
+                ps.setInt(1, entity.getNo());
+                ps.setInt(2, entity.getKor());
+                ps.setInt(3, entity.getEng());
+                ps.setInt(4, entity.getMat());
+                ps.setInt(5, entity.getTot());
+                ps.setDouble(6, entity.getAvg());
+                ps.setString(7, entity.getGrade());
+            }
+
+            @Override
+            public int getBatchSize() {
+                return scoreList.size();
+            }
+        };
+        KeyHolder generatedKeyHolder = new GeneratedKeyHolder();
+        return jdbcTemplate.batchUpdate(psc, pss, generatedKeyHolder);
+    }
+
+    public int[] test04(List<ScoreEntity> scoreList) {
+        BatchPreparedStatementSetter setter = new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                ScoreEntity entity = scoreList.get(i);
+
+                ps.setInt(1, entity.getNo());
+                ps.setInt(2, entity.getKor());
+                ps.setInt(3, entity.getEng());
+                ps.setInt(4, entity.getMat());
+                ps.setInt(5, entity.getTot());
+                ps.setDouble(6, entity.getAvg());
+                ps.setString(7, entity.getGrade());
+            }
+
+            @Override
+            public int getBatchSize() {
+                return scoreList.size();
+            }
+        };
+
+        return jdbcTemplate.batchUpdate(SQL_INS,setter);
+    }
+
+
+-----
+
+@ 03.Spring_Data_Web.pdf
+# page.21
+
+NamedParameterJdbcTemplate
+
+MapSqlParameterSource
+
+( 
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/namedparam/NamedParameterJdbcTemplate.html
+
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/namedparam/MapSqlParameterSource.html 
+)
+
+
+
+ ==============================================================================
+ Spring JDBC : NamedParameterJdbcTemplate 추가
+ ================================================================================
+  1. AppConfig.java      : NamedParameterJdbcTemplate @Bean 등록
+      @Bean
+         public NamedParameterJdbcTemplate namedParameterJdbcTemplate(DataSource dataSource) {
+             return new NamedParameterJdbcTemplate(dataSource);
+         }
+  2. ScoreDAO.java       : 이름 기반 파라미터(:no 등) INSERT 상수 및 메서드 선언
+       String SQL_INS_NAMED =
+                   "INSERT INTO score (no, kor, eng, mat, tot, avg, grade) " +
+                   "VALUES (:no, :kor, :eng, :mat, :tot, :avg, :grade)";
+       int insertNamed(ScoreEntity entity); // 추가
+
+  3. ScoreDAOImpl.java   : NamedParameterJdbcTemplate 생성자 주입 및 insertNamed 구현
+    private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+
+    // [case 2]  ConstructorInject
+    @Autowired
+    public ScoreDAOImpl(JdbcTemplate jdbcTemplate, NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
+    }
+
+        @Override
+           public int insertNamed(ScoreEntity entity) {
+               SqlParameterSource params = new MapSqlParameterSource()
+                       .addValue("no", entity.getNo())
+                       .addValue("kor", entity.getKor())
+                       .addValue("eng", entity.getEng())
+                       .addValue("mat", entity.getMat())
+                       .addValue("tot", entity.getTot())
+                       .addValue("avg", entity.getAvg())
+                       .addValue("grade", entity.getGrade());
+               return namedParameterJdbcTemplate.update(SQL_INS_NAMED, params);
+           }
+
+  4. step01 (실행 메인)  : AnnotationConfigApplicationContext로 빈 조회 및 호출 테스트
+                      ScoreEntity namedEntity = new ScoreEntity(102, 80, 88, 92, 260, 86.67, "B");
+                      int namedResult = dao.insertNamed(namedEntity);
+                      System.out.println("insertNamed 결과: " + namedResult);
+
+-----
+
+
+@ 03.Spring_Data_Web.pdf
+# page.22
+
+1) AppConfig
+
+    @Bean
+    public JdbcClient jdbcClient(DataSource dataSource) {
+        return JdbcClient.create(dataSource);
+    }
+
+
+2) ScoreDAO
+
+    int insertWitClient(ScoreEntity entity);
+
+3) ScoreDAOImpl
+
+    private final JdbcClient jdbcClient;
+
+    // [case 2]  ConstructorInject
+    @Autowired
+    public ScoreDAOImpl(JdbcTemplate jdbcTemplate, NamedParameterJdbcTemplate namedParameterJdbcTemplate, JdbcClient jdbcClient) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public int insertWitClient(ScoreEntity entity){
+        return jdbcClient.sql(SQL_INS_NAMED).paramSource(entity).update();
+    }
+
+
+-----
+
+
+@ 03.Spring_Data_Web.pdf
+# page.25
+
+TransactionTemplate execute(..) : 서비스 코드의 콜백안에 트랜잭션을 묶을 코드를 작성하는 프로그램 구현 방식
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

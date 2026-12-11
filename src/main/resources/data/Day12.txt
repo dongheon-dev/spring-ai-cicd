@@ -1,0 +1,279 @@
+Day12
+
+1. Spring Boot 기반 웹 애플리케이션의 요청, 응답 처리 구조를 이해하고 HttpSession, Cookie, Filter, HandlerInterceptor 를 활용하여 {사용자 상태 관리 및 웹 요청에 대한 공통 처리 기능}을 구현할 수 있다.
+
+2. Spring Security 의 개념과 보안 아키텍처를 이해하고 인증 (Authentication) 과 인가 (Authorization) 의 차이점을 설명하며 DelegatingFilterProxy, FilterChainProxy, SecurityFilterChain 기반의 보안 처리 흐름을 설명할 수 있다.
+
+3. Spring Security 의 주요 클래스 및 인터페이스인 AuthenticationManager, AuthenticationProvider, UserDetails, UserDetailsService, PasswordEncoder, SecurityContextHolder 의 역할을 이해하고 Spring Data JPA 와 연동하여 데이터베이스 기반 사용자 인증 및 권환 관리를 구현할 수 있다.
+
+4. Spring Security 의 보안 설정 및 인증 방식을 이해하고 HttpSecurity SecurityFilterChain, @EnableWebSecurity, @EnableMethodSecurity, @PreAuthorize 를 활용하여 로그인, 로그아웃 및 접근 권한을 설정하고 CSRF, CORS, Session 기반 인증과 JWT 기반 인증 방식의 차이를 설명할 수 있다.
+
+-----
+
+* 요청이 컨트롤러에 도달하기 전에 로그인 상태와 접근 권한을 어디에서 검사하는지 확인
+ex) 사원관리에서 로그인 | 로그아웃을 연결하고, 목록은 로그인 사용자만, 삭제는 관리자만 허용하는 방식을 접목
+
+@ notice
+# 1.
+
+HttpSession		: 서버에서 사용자객체 생성 관리 - 세션 기반 인증 로그인 상태
+Cookie 			: 브라우저 저장 (조건이 맞는 요청에 함께 전송되는 값) - 
+Filter 			: 서블릿에 도달하기 전후로 요청, 응답 처리 (요청 로그 기록, Spring Security 필터 체인 연결) - 보안, 인코딩, 로그, ...
+HandlerInterceptor 	: Spring MVC 가 핸들러를 찾은 뒤, 실행 전 후에 공통 처리 - EmpController 호출 전후의 처리시간 기록 등
+
+
+웹 요청 처리 : 사용자 상태는 어디에 저장하고, 공통 로직은 어디에 둘까?
+
+HttpRequest -> Filter -> DispatcherServlet -> HandlerMapping -> HandlerAddapter -> HandlerInterceptor.preHandle() -> Controller -> HandlerInterceptor.postHandle() -> ViewResolver -> rendering -> HandlerInterceptor.afterCompletion() -> HttpResponse
+		ㄴ doFilter(request, response, filterChain)
+
+# 2.
+
+인증 (Authentication)	: 누구인지 확인 (ID, PW 검증) - 401(Unauthorized)
+인가 (Authorization)	: 권한 확인 - 403(Forbidden)
+
+* 보안 처리 흐름
+요청 -> Filter [DelegatingFilterProxy -> FilterChainProxy -> 일치하는 SecurityFilterChain 의 필터 실행 -> 접근이 허용되면] -> DispatcherServlet
+
+DelegatingFilterProxy	: 보안 위임
+FilterChainProxy	: 필터체인 선택
+SecurityFilterChain	: 보안 필터의 목록 및 순서 제공
+
+
+# 3.
+
+AuthenticationManager	: 인증 조율
+AuthenticationProvider	: 인증방식 실행
+UserDetails		: 사용자 이름, 비밀번호 해시, 권한 등 정보
+UserDetailsService	: 사용자 계정 조회 (JPA 의 Repository 호출)
+PasswordEncoder		: 비밀번호 해시 검증
+SecurityContextHolder	: 요청에서 인증 정보를 담은 SecurityContext 접근 - 로그인한 사용자의 권한, 인증 확인
+
+* DB 기반 로그인
+
+ID,PW 폼 입력 -> Filter 에서 AuthenticationManager -> DaoAuthenticationProvider -> DB 에서 사용자 조회 -> 비밀번호 검증 -> 인증 정보 설정 -> 세션
+
+* 폼 로그인 흐름
+case 1: 로그인 요청 -> Filter 에서 AuthenticationManager -> DaoAuthenticationProvider -> DB ID,PW 검증 -> 인증 정보 설정 SecurityContextHolder -> 세션에 SecurityContext 저장
+
+case 2: 다음 요청 -> SecurityContext 세션을 복원 -> 컨트롤러나 서비스가 SecurityContextHolder 를 통해서 현재 사용자 확인
+
+ex) 관리자가 사원을 살제 할 때 "누가 삭제했는지" 알고 싶을 때
+  Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+  String name = authentication.getName(); // 현재 로그인한 관리자 이름
+
+
+# 4.
+
+HttpSecurity : URL 별 접근권한, 폼 로그인, 로그아웃 등 웹 보안 규칙
+SecurityFilterChain : (Bean) HttpSecurity를 필터체인에 등록
+@EnableWebSecurity
+@EnableMethodSecurity
+@PreAuthorize : 권한 접근 조사 - hasRole("ADMIN")
+
+* 로그인과 접근 권한을 어디에서 지정할지?
+
+CSRF : 로그인한 상태에서 다른 요청의 공격을 방어
+CORS : 브라우저에서 다른 출처의 응답을 웹페이지가 읽을 수 있도록 허용 범위 설정
+
+Session 기반 인증 : 브라우저가 보낸 세션 ID 로 서버에 저장된 인증 상태를 확인
+JWT 기반 인증 방식 : 요청에 담긴 토큰의 서명, 만료 시간 등을 검증해 인증 정보를 확인
+
+* JWT 인증 기반 흐름 순서
+1) 로그인 토큰 발급 : ID, PW -> 서버에서 사용자 인증 -> 인증 성공 -> JWT 발급 -> 클라이언트에게 전달
+
+2) 이후 API 요청마다 토큰 검증 : Authorization (Bearer <JWT> 로) 토큰 전송 -> 서버에서 서명, 완료 시간등 검증 -> SecurityContext 에 인증 정보 설정 -> 접근권한 확인 -> API 응답
+
+401 : 토큰누락 및 검증 실패
+403 : 유효한 토큰이지만 권한 부족
+
+
+@ spring.io
+# spring security
+
+꼭 봐야 할 부분
+- Servlet Applications
+- Reactive Applications 
+
+( 
+https://docs.spring.io/spring-security/reference/index.html 
+
+https://docs.spring.io/spring-security/reference/servlet/index.html
+
+https://docs.spring.io/spring-security/reference/reactive/index.html
+)
+
+
+[주강사님이 주신 Servlet Applications 설명]
+
+Getting Started로 기본 로그인 확인 ->Architecture로 필터 흐름 파악 ->Authentication으로 DB 로그인 구현 -> Authorization으로 관리자 권한 설정 ->Protection Against Exploits에서 CSRF 확인.
+
+https://docs.spring.io/spring-security/reference/servlet/index.html 
+
+1) Getting Started : Spring Boot 프로젝트에 Spring Security를 추가하고 기본 보안 동작 확인 |
+     ex : spring-boot-starter-security 추가 → 보호된 페이지 접근 → 기본 로그인 화면 확인
+
+
+2) Architecture : 서블릿 필터 기반의 보안 요청 처리 구조 확인 |
+     /emp 요청이 DispatcherServlet 에 도달하기 전에 [보안필터] 를 거치는 과정
+     ex : /emp 요청 → DelegatingFilterProxy → FilterChainProxy → 요청에 맞는 SecurityFilterChain 실행
+     요청 -> Filter [DelegatingFilterProxy -> FilterChainProxy -> 일치하는 SecurityFilterChain 의 필터 실행 -> 접근이 허용되면] -> DispatcherServlet
+
+
+3) Authentication : 로그인 요청을 보낸 사용자가 누구인지 확인 |
+     ex : 아이디·비밀번호 제출 → UserDetailsService로 DB 계정 조회 → PasswordEncoder로 비밀번호 검증 -> 인증 정보 설정
+
+     * DB 기반 로그인
+     ID,PW 폼 입력 -> Filter 에서 AuthenticationManager -> DaoAuthenticationProvider -> DB 에서 사용자 조회 -> 비밀번호 검증 -> 인증 정보 설정 -> 세션
+
+     * 폼 로그인 흐름
+     case 1: 로그인 요청 -> Filter 에서 AuthenticationManager -> DaoAuthenticationProvider -> DB ID,PW 검증 -> 인증 정보 설정 SecurityContextHolder -> 세션에 SecurityContext 저장
+     case 2: 다음 요청 -> SecurityContext 세션을 복원 -> 컨트롤러나 서비스가 SecurityContextHolder 를 통해서 현재 사용자 확인
+
+
+4) Kerberos : Kerberos 티켓을 이용한 인증 연동 |
+     ex : 사내 도메인 로그인 → Kerberos 서비스 티켓으로 내부 업무 시스템 접속
+
+
+5) Authorization : 사용자 권한에 따라 URL이나 메서드 접근 허용 |
+     ex : 로그인 사용자는 사원 목록 조회 → ADMIN 역할이 있는 사용자만 사원 삭제
+
+
+6) OAuth2 : 외부 로그인, 액세스 토큰 발급, 보호된 API의 토큰 검증 지원 | -> JWT 요청 흐름 확인
+     ex : Google 계정으로 로그인 또는 Resource Server에서 API 요청의 Bearer JWT 검증
+
+     OAuth2 : 외부 로그인 + 토큰 기반 API 보안
+
+
+7) SAML2 : SAML 2.0 기반 통합 로그인·로그아웃 및 메타데이터 연동 | 
+     ex : 기업, 학교 통합 인증 시스템에서 로그인 → 학사 관리 애플리케이션에 접속
+
+
+8) Protection Against Exploits : CSRF 방어, 보안 응답 헤더, HTTPS 관련 보호, HttpFirewall 설정 |
+     ex : 사원 삭제 POST 요청 → CSRF 토큰 검증 → 유효한 요청만 처리
+
+
+9) Integrations : Spring MVC, Spring Data, WebSocket, Servlet API, CORS 등과 연동 |
+     ex : Spring MVC 컨트롤러에서 @AuthenticationPrincipal로 로그인 사용자 정보 확인 
+
+-----
+
+
+@ spring.io / spring security / servlet applications
+# getting started
+
+어려우면 이거 3개만 봐라.
+
+1. Adds the @EnableWebSecurity annotation. (Among other things, this publishes Spring Security’s default Filter chain as a @Bean)
+
+2. Publishes a UserDetailsService @Bean with a username of user and a randomly generated password that is logged to the console
+
+3. Publishes an AuthenticationEventPublisher @Bean for publishing authentication events
+
+( https://docs.spring.io/spring-security/reference/servlet/getting-started.html )
+
+
+# architecture
+
+그림 하나하나 확인!
+
+* 보안 처리 흐름
+요청 -> Filter [DelegatingFilterProxy -> FilterChainProxy -> 일치하는 SecurityFilterChain 의 필터 실행 -> 접근이 허용되면] -> DispatcherServlet
+
+( https://docs.spring.io/spring-security/reference/_images/servlet/architecture/filterchainproxy.png )
+
+
+@ notice
+# 4. SecurityFilterChain 빈 등록 : HttpSercurity 를 필터체인에 등록
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+		http
+			.csrf(Customizer.withDefaults())			// 로그인 한 상태에서 다른 요청의 공격을 보호 : csrfToken 권한 + 검증 위임처리
+			.httpBasic(Customizer.withDefaults())			// Http 기본 값으로 인증
+			.formLogin(Customizer.withDefaults())			// 폼 로그인으로 설정
+			.authorizeHttpRequests(authorize -> authorize		// 모든 요청에 대해 인증을 요구하도록 권한 규칙을 설정
+					.anyRequest().authenticated()
+			);
+
+		return http.build();
+	}
+
+}
+
+( https://docs.spring.io/spring-security/reference/servlet/architecture.html#servlet-security-filters )
+
+The above configuration will result in the following Filter ordering:
+(
+https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html
+
+https://docs.spring.io/spring-security/reference/servlet/authentication/passwords/basic.html
+
+https://docs.spring.io/spring-security/reference/servlet/authentication/passwords/form.html#servlet-authentication-form
+
+https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html
+)
+
+# console에 이렇게 나온다.
+2023-06-14T08:55:22.321-03:00  DEBUG 76975 --- [           main] o.s.s.web.DefaultSecurityFilterChain     : Will secure any request with [ DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CsrfFilter, LogoutFilter, UsernamePasswordAuthenticationFilter, DefaultLoginPageGeneratingFilter, DefaultLogoutPageGeneratingFilter, BasicAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, ExceptionTranslationFilter, AuthorizationFilter]
+
+( https://docs.spring.io/spring-security/reference/servlet/architecture.html#servlet-print-filters )
+
+
+@ notice
+# 3.
+case 1: 로그인 요청 -> AuthenticationManager -> ...
+
+AuthenticationManager 에 대한 그림
+
+( 
+https://docs.spring.io/spring-security/reference/_images/servlet/authentication/unpwd/basicauthenticationentrypoint.png 
+
+https://docs.spring.io/spring-security/reference/servlet/authentication/passwords/basic.html
+)
+
+
+case 1: ... ->  인증 정보 설정 SecurityContextHolder -> 세션에 SecurityContext 저장
+
+SecurityContext context = SecurityContextHolder.createEmptyContext();
+Authentication authentication =
+    new TestingAuthenticationToken("username", "password", "ROLE_USER");
+context.setAuthentication(authentication);
+
+SecurityContextHolder.setContext(context);
+
+
+( https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html#servlet-authentication-securitycontextholder )
+
+
+
+@ spring.io / spring security / servlet applications
+# authentication / "username/password"
+
+
+해당 내용 링크 한번씩 눌러보기...(하나하나 다 따기 힘들어요ㅠㅠ)
+
+To learn more about username/password authentication, consider the following use cases:
+    I want to learn how Form Login works
+    I want to learn how HTTP Basic authentication works
+    I want to learn how DaoAuthenticationProvider works
+    I want to manage users in memory
+    I want to manage users in a database
+    I want to manage users in LDAP
+    I want to publish an AuthenticationManager bean for custom authentication
+    I want to customize the global AuthenticationManager
+
+
+
+(
+https://docs.spring.io/spring-security/reference/servlet/authentication/index.html
+
+https://docs.spring.io/spring-security/reference/servlet/authentication/passwords/index.html
+)
+
+
+

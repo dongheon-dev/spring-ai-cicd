@@ -1,0 +1,101 @@
+Day05
+
+1. Spring AOP 의 실무 활용 구조를 이해하고 DAO 및 Service 계층에 로그 기록, 실행 시간 측정, 예외 처리 등의 공통 기능을 적용할 수 있다.
+
+2. 기존 JDBC 와 Spring JDBC 의 차이점을 이해하고 데이터베이스 연결, SQL 실행, 예외 처리 및 자원 관리의 공통화 구조를 설명할 수 있다.
+
+3. DataSource 와 JdbcTemplate 의 개념과 역할을 이해하고 Spring DI 를 활용하여 데이터베이스 연결 및 SQL 실행 객체를 Bean 으로 등록하고 관리 할 수 있다.
+
+4. JdbcTemplate 의 주요 메소드 (execute(), update(), query(), queryForObject()) 와 RowMapper 인터페이스를 활용하여 CRUD 및 조회 결과의 객체 맵핑을 구현할 수 있다.
+
+-----
+
+@ aop.txt (notice)
+# 2. 주요 용어
+
+Advice : 공통 기능
+Pointcut : 핵심기능의 메소드 원형
+
+
+# 3. (Java) AOP 구현 방식 비교 - Pointcut 은 Advice 를 적용할 실행 지점을 고르는 조건
+1) AspectJ : 클래스 바이트 코드에 Advice 를 연결하는 위빙 방식
+2) AspectWerkz
+3) Spring AOP
+
+AspectWerkz -> AspectJ (AspectWerkz 포함) -> Spring AOP
+		ㄴ 문법 + xml 설정
+
+
+# 4. "AspectJ 스타일의" Pointcut 표현식 예시
+
+execution(modifiers-pattern?
+	  ret-type-pattern
+	  declaring-type-pattern?name-pattern(param-pattern)
+	  throws-pattern?)
+
+* ? 는 생략 가능한 자리
+
+
+
+@ SpringAOP
+# com.test03
+
+-> 코드에 작성
+
+
+
+@ aop.txt (notice)
+# 6. 구현 예제별 설명
+
+- com.test03
+
+org.springframework.context.annotation.EnableAspectJAutoProxy
+= <aop:aspectj-autoproxy /> 	// xml로 선언
+= @EnableAspectJAutoProxy	// class로 선언 (AppConfig)
+
+
+- com.test04: xml 스키마 기반
+
+
+# 8, 9
+-> 공식문서에서 가져와서 설명해주심
+
+
+# 9.org.springframework.aop.aspectj.annotation.AspectJProxyFactory
+
+* 수동으로 프록시 설정해서 사용할 때 사용 : AspectJProxyFactory 를 수동으로 구현하게 되면 ApplicationContext 인 스프링 컨테이너를 사용하지 않고,
+  자바 코드에서 @Aspect 가 선언된 클래스를 읽어서 대상 객체의 프록시를 프로그램 방식으로 생성해 주는 방식이 된다.
+
+
+
+@ SpringWorkshop04_AOP.pdf
+
+com.workshop.ex01/
+com.workshop.ex02/
+...
+
+숙제! 해보기!
+
+
+
+@ 02.Spring-Framework-AOP.pdf
+# page.32 ~
+
+실습 관련 코드 설명
+
+
+
+@ spring.io
+# Data Access
+
+Section Summary
+- Transaction Management			: 커밋과 롤백 관리 @Transactional | TransactionTemplate
+- DAO Support					: 데이터 계층을 만들고 데이터 예외 처리 @Repository | DataAccessException 계열 처리
+- Data Access with JDBC				: 개발자가 SQL 작성하고 Spring c&c 연결, 실행 등 관리 JdbcTemplate.query() 로 조회 | RowMapper
+- Data Access with R2DBC			: RDBMS 를 리액티브 방식으로 관리 DatabaseClient + R2DBC driver | Flux 로 반환
+- Object Relational Mapping (ORM) Data Access	: [Java 엔티티 + DB 테이블 맵핑] + JPA | Mybatis | JPA-Hibernate ... 
+						  EntityManager
+- Marshalling XML by Using Object-XML Mappers 	: (OXM) Java 객체 + xml = 양방향 변환 관리 | xml 로 객체를 읽어서 처리 
+
+
+( https://docs.spring.io/spring-framework/reference/data-access.html )

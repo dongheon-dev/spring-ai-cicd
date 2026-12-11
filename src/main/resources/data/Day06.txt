@@ -1,0 +1,159 @@
+Day06 : Spring JDBC 입문 및 데이터 접근 구조 - Data Access with JDBC
+
+
+1. Spring Framework 의 Data Access 구조를 이해하고 JDBC, MyBatis, JPA 등 데이터 접근 기술의 특징과 활용 목적을 설명할 수 있다.
+
+2. Spring JDBC 개발 환경을 구성하고 Maven 활용하여 spring-jdbc, MySQL Connector/J 등 필요한 라이브러리를 설정할 수 있다.
+
+3. DataSource 인터페이스와 구현 클래스 (DriverManagerDataSource, SimpleDriverDataSource, HikariDataSource) 의 특징을 이해하고 커넥션 풀 (Connection Pool) 의 개념과 필요성을 설명할 수 있다.
+
+4. Spring JDBC 의 Template 패턴을 이해하고 JdbcTemplate, NamedParameterJdbcTemplate 의 SQL 실행 방식과 매개변수 전달 구조를 비교하여 활용할 수 있다.
+
+5. Spring JDBC 의 데이터 접근 계층 (DAO Support) 을 이해하고 DataAccessException 기반의 예외 처리 및 @Repository 를 활용하여 데이터 접근 객체를 구현할 수 있다.
+
+-----
+
+springboot 의 docs -> spring framework data access!
+
+( https://docs.spring.io/spring-boot/reference/data/sql.html )
+
+spring data 의 commons / jpa 가 기본!
+
+* db 연결 공부 순서
+1) spring framework - data access
+2) spring boot - data
+3) spring data commons / jpa
+
+
+@ spring.io
+# Data Access
+
+Section Summary
+- Transaction Management			: 커밋과 롤백 관리 @Transactional | TransactionTemplate
+- DAO Support					: 데이터 계층을 만들고 데이터 예외 처리 @Repository | DataAccessException 계열 처리
+- Data Access with JDBC				: 개발자가 SQL 작성하고 Spring c&c 연결, 실행 등 관리 JdbcTemplate.query() 로 조회 | RowMapper<T>
+- Data Access with R2DBC			: RDBMS 를 리액티브 방식으로 관리 DatabaseClient + R2DBC driver | Flux 로 반환
+- Object Relational Mapping (ORM) Data Access	: [Java 엔티티 + DB 테이블 맵핑] + JPA | Mybatis | JPA-Hibernate ... 
+						  EntityManager
+- Marshalling XML by Using Object-XML Mappers 	: (OXM) Java 객체 + xml = 양방향 변환 관리 | xml 로 객체를 읽어서 처리 
+
+
+( https://docs.spring.io/spring-framework/reference/data-access.html )
+
+
+* DB 연결 방법은 11가지
+
+* Data Access with JDBC 가 오늘 notice !!
+
+
+@ notice
+# 1.
+
+JDBC    : Java 에서 SQL 실행하는 기반 API
+MyBatis : SQL + [SQL Mapper] + Java 객체 -> sql 과 java 객체를 "연결"하는 mapper xml 이 있다.
+		 ㄴ SQL 은 개발자가 직접 작성을 하고, 실행시 파라미터와 조회결과를 Java 객체로 주고받는 연결 구조 (= mapping) 
+JPA     : 엔티티와 테이블을 매핑하는 ORM
+
+
+# 2.
+pom.xml 에 dependency 추가!
+
+spring-jdbc (= JDBCTemplate)
+
+
+# 3.
+DriverManagerDataSource | SimpleDriverDataSource : 요청할 때 마다 연결객체
+HikariDataSource : Pool
+
+
+# 4.
+JdbcTemplate -> SQl 을 ? 로 mapping
+NamedParameterJdbcTemplate -> :name 으로 mapping
+
+
+-----
+
+= Spring JDBC 는 DataSource 로 DB 연결 하고, JdbcTemplate 으로 CRUD 실행 한다.
+
+select : JdbcTemplate.query("sql", args); // RowMapper<T>
+select : JdbcTemplate.queryForObject("sql", args);
+insert : JdbcTemplate.update("sql", args);
+update : JdbcTemplate.update("sql", args);
+delete : JdbcTemplate.update("sql", args);
+
+
+
+@ SpringJDBC
+# notice.txt
+
+3) JPA (Hibernate : 엔티티와 테이블을 매핑하는 ORM)
+
+
+
+
+
+@ 03.Spring_Data_Web.pdf
+# page.10
+
+DriverManagerDataSource
+
+JdbcTemplate
+
+(
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/datasource/package-summary.html 
+
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/datasource/DriverManagerDataSource.html
+
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/package-summary.html
+
+https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/jdbc/core/JdbcTemplate.html
+)
+
+
+# page.11
+
+transaction : service 에서 처리!!!
+
+@Repository : Exception (Persistence Exception) -> DataAccessException
+
+
+
+# page.14
+
+hikari datasource pool
+
+( 
+https://javadoc.io/doc/com.zaxxer/HikariCP/latest/index.html 
+
+https://javadoc.io/doc/com.zaxxer/HikariCP/latest/com/zaxxer/hikari/HikariDataSource.html
+)
+
+
+
+# page.18
+
+ResultSet rs = ...
+
+while(rs.next()) {
+    Person person = new Person();
+    person.setName(rs.getString("name"));
+    person.setAddress(rs.getString("address"));
+    person.setPhone(rs.getString("phone"));
+    ...
+}
+
+-----
+
+public List<Emp> selectAll() {
+    return jdbcTemplate.query("select ename, empno from emp", empRowMapper);
+}
+
+// private RowMapper<Emp> empRowMapper() = (rs, rowNum) -> new Emp(rs.getString("ename"), rs.getString("emp"));
+
+private RowMapper<Emp> empRowMapper() = (rs, rowNum) -> {
+	Emp emp = new Emp();
+	emp.setEname(rs.getString("ename"));
+	emp.setEmpno(rs.getString("empno"));
+	return emp;
+	};
+

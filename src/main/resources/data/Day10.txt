@@ -1,0 +1,259 @@
+Day10
+
+1. ORM (Object Relational Mapping) 과 JPA (Java Persistence API) 의 개념을 이해하고 JDBC, MyBatis, JPA 의 데이터 접근 방식 및 객체 매핑 구조의 차이를 설명할 수 있다.
+
+2. JPA 와 Hibernate 의 관계를 이해하고 @Entity, @Table, @Id, @GeneratedValue, @Column 을 활용하여 Java 객체와 데이터베이스 테이블을 매핑할 수 있다.
+
+3. 영속성 컨텍스트 (Persistence Context) 의 개념과 엔티티의 생명주기 (비영속, 영속, 준영속, 삭제) 를 이해하고 EntityManager 를 활용하여 CRUD 를 구현할 수 있다.
+
+4. 엔티티 간 연관관계 매핑 (Relationship Mapping) 의 개념을 이해하고 관계 유형에 따른 어노테이션을 활용하여 객체 간 관계를 구현할 수 있다.
+- 1:1 (One to One) : @OneToOne
+- 1:N (One to Many) : @OneToMany
+- N:1 (Many to One) : @ManyToOne
+- N:M (Many to Many) : @ManyToMany
+
+5. 단방향, 양방향 연관관계와 연관관계의 주인 (Owner) 을 이해하고 @JoinColumn, mappedBy, @JoinTable 를 활용하여 객체 간 참조 관계와 데이터베이스의 외래키 (FK) 관계를 매핑할 수 있다.
+
+-----
+
+Spring Data Commons
+
+(
+https://docs.spring.io/spring-data/commons/reference/query-by-example.html
+
+https://docs.spring.io/spring-data/commons/reference/value-expressions.html
+)
+
+
+@ notice
+# 1.
+
+ORM : class (객체지향 모델) + [mapping] + DB (관계형 db 모델)
+JPA : Java 기반 ORM 표준 인터페이스 명세서
+- 엔티티와 매핑 데이터를 중심으로 상태변화를 추적하고 적절한 SQL 을 생성 실행한다.
+				   ㄴ 필드 값 바꾸기 (setter)
+
+
+# 2.
+
+Hibernate : 명세서(JPA) 에 따른 구현체
+
+// JPA 가 관리하는 엔티티 클래스 지정 | 기본생성자 (protected 이상) 필수
+@Entity
+class emp{}
+
+// 매핑할 테이블 명, 인덱스, 제약조건 지정
+@Table
+class emp{}
+
+
+@Column : 컬럼명, 길이, nullable, 제약조건명
+
+
+# 3.
+비영속 : New / Transient
+영속   : Managed
+준영속 : Detached
+
+영속성 컨텍스트 (Persistence Context - 엔티티를 영구 저장하는 환경) 는 EntityManager 를 통해서 관리된다.
+* 관리 순서 : 1차 캐시 -> 동일성 보장 확인 -> SQL 저장소 쓰기 지정 -> 변경 감지 (Dirty Check)
+
+ex)
+<사원번호가 7369 인 사원을 찾아서, 봉금을 950으로 변경하자>
+
+EMP 조회 -> Emp 객체 보관 -> 급여 변경 -> flush()로 UPDATE 실행 -> commit()으로 확정
+
+같은 영속성 컨텍스트와 트랜잭션 안에서 실행
+[1차 캐시] 처음 조회한 사원(EMPNO = 7369)을 영속성 컨텍스트에 보관
+Emp a = em.find(Emp.class, 7369);
+
+[1차 캐시 재사용] 같은 사원번호로 다시 조회하면 보관된 객체를 리턴
+Emp b = em.find(Emp.class, 7369);
+
+[동일성 보장] a와 b는 같은 Emp 객체 확인
+System.out.println(a == b); // true
+
+[쓰기 지연] 이 시점에는 메모리의 급여 값이 변경
+UPDATE SQL은 이후 flush() 시점에 실행
+a.setSal(950);
+
+같은 객체를 참조하므로 b에서도 바뀐 급여 확인
+System.out.println(b.getSal()); // 950
+
+[변경 감지] JPA가 관리 중인 Emp의 급여 변경을 감지
+[flush] UPDATE SQL을 실행해 변경을 DB에 반영.
+em.flush();
+
+[커밋] 트랜잭션이 커밋되면 급여 변경이 확정 : 트랜잭션이 명시되지 않으면 불가
+
+
+# 5.
+
+연관관계 (Owner) : 객체는 양방향 참조가 가능하지만 DB 는 FK 를 가진 쪽이 결정한다.
+양방향 매핑에서는 외래키를 관리 (등록, 수정, 삭제) 하는 쪽이 연관관계의 주가 되고, 반대편인 mappedBy="주테이블의 필드명" 을 붙여서 읽기 전용의 역할을 부여한다.
+
+@JoinTable (N:M)
+
+@ManyToMany = [@ManyToOne + @OneToMany 로 실무에서 활용]
+
+
+
+@ spring.io
+# spring data
+
+Spring Data Commons	: spring data 의 공통모듈, CrudRepository, Pageable 의 공통타입
+Spring Data JPA		: JpaRepository 제공
+Spring Data KeyValue	: 키-값, Map 등 관리 모듈 
+Spring Data Relational	: Spring Data JDBC + R2DBC (ReactivCrudRepository, Mono | Flux)
+
+
+[생각]
+
+1. JPA 는 Java 객체를 DB 에 저장 및 조회하는 방법을 정한 약속이고, Hibernate 는 그 약속에 따라 실제로 DB 작업을 해주는 라이브러리 이다.
+- entityManager.persist(emp) 를 호출하면, JPA 는 persist() 가 어떤 역할을 하는지 정하고 Hibernate 는 실제 사원 데이터를 저장할 insert sql 을 만들어서 실행한다.
+
+2. 사원테이블과 부서테이블의 관계에서 코드 작성을 하게되면, JPA 로 엔티티를 매핑하고 -> Hibernate 는 매핑을 구현하고 -> Spring Data JPA 의 JpaRepository 로 저장 조회한다.
+이 때, Commons 는 공통기능을 제공한다.
+
+3. JpaRepository 란 서비스가 데이터를 저장하거나 조회할 때 사용하는 데이터 접근계층이다.
+
+ex)
+// 인터페이스를 선언하게 되면 Spring Data JPA 가 CRUD 를 제공한다.
+public interface Emp extends JpaRepository<Emp, Integer> {}
+
+
+
+@NoRepositoryBean
+public interface JpaRepository<T,ID>
+extends ListCrudRepository<T,ID>, ListPagingAndSortingRepository<T,ID>, QueryByExampleExecutor<T>
+
+( https://docs.spring.io/spring-data/jpa/reference/api/java/org/springframework/data/jpa/repository/JpaRepository.html )
+
+- @NoRepositoryBean : 공통메소드를 제공해서 확장 인터페이스를 정의용 = Spring Bean 으로 등록하거나 생성하지 마!
+
+
+* All Superinterfaces
+
+CrudRepository<T,ID>
+
+ListCrudRepository<T,ID>
+
+ListPagingAndSortingRepository<T,ID>
+
+PagingAndSortingRepository<T,ID>
+
+QueryByExampleExecutor<T>
+
+Repository<T,ID>
+
+(
+https://docs.spring.io/spring-data/commons/reference/api/java/org/springframework/data/repository/CrudRepository.html
+
+https://docs.spring.io/spring-data/commons/reference/api/java/org/springframework/data/repository/ListCrudRepository.html
+
+https://docs.spring.io/spring-data/commons/reference/api/java/org/springframework/data/repository/ListPagingAndSortingRepository.html
+
+https://docs.spring.io/spring-data/commons/reference/api/java/org/springframework/data/repository/PagingAndSortingRepository.html
+
+https://docs.spring.io/spring-data/commons/reference/api/java/org/springframework/data/repository/query/QueryByExampleExecutor.html
+
+https://docs.spring.io/spring-data/commons/reference/api/java/org/springframework/data/repository/Repository.html
+)
+
+
+공부 방법!
+spring io 의 4개의 도움말 확인 -> 엔티티 간 연관관계 매핑 (relationship mapping) -> JpaRepository 설명과 함께 영속성 건텍스트 (Persistence Context) 의 개념
+
+ex) 
+Calc 4칙연산의 결과를 프로세싱하는 jpa 를 구현해 보자.
+사원테이블을 CRUD 하는 로직을 프로세싱 하는 jpa 를 구현해보자.
+
+
+
+@ JDBC/SpringLab04
+# application.yaml
+
+logging:
+  level:
+    org:
+      hibernate:
+        SQL: DEBUG # 2026-12-07T12:06:11.200+09:00 DEBUG 177972 --- [nio-8080-exec-1] org.hibernate.SQL                        :
+        orm:
+          jdbc:
+            bind: TRACE # org.hibernate.orm.jdbc.bind              : binding parameter (1:INTEGER) <- [20]
+
+
+# SpringBootLab04Application.java
+
+@SpringBootApplication
+=
+@Target({ElementType.TYPE}) 
+@Retention(RetentionPolicy.RUNTIME) 
+@Documented 
+@Inherited 
+@SpringBootConfiguration 
+@EnableAutoConfiguration 
+@ComponentScan
+= Indicates a configuration class that declares one or more @Bean methods and also triggers auto-configuration and component scanning. This is a convenience annotation that is equivalent to declaring @SpringBootConfiguration, @EnableAutoConfiguration and @ComponentScan.
+
+
+SpringApplication.run(SpringBootLab04Application.class, args);
+= primarySource – the primary source to load
+
+
+# console
+
+1) A (Application)
+
+2026-12-07T12:05:57.188+09:00  INFO 177972 --- [           main] com.sec01.SpringBootLab04Application     : Starting SpringBootLab04Application using Java 25.0.4.1 with PID 177972 (C:\Users\dongheon\Desktop\공유\수업\강사님\05_spring\JDBC\SpringLab04\target\classes started by dongheon in C:\Users\dongheon\Desktop\공유\수업\강사님\05_spring\JDBC)
+2026-12-07T12:05:57.190+09:00  INFO 177972 --- [           main] com.sec01.SpringBootLab04Application     : No active profile set, falling back to 1 default profile: "default"
+
+2) C (Configuration)
+2026-12-07T12:05:57.551+09:00  INFO 177972 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-07T12:05:57.588+09:00  INFO 177972 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 30 ms. Found 2 JPA repository interfaces.
+
+3) W (WAS)
+2026-12-07T12:05:57.810+09:00  INFO 177972 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-07T12:05:57.818+09:00  INFO 177972 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-07T12:05:57.818+09:00  INFO 177972 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.22]
+2026-12-07T12:05:57.844+09:00  INFO 177972 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 627 ms
+
+4) O (ORM)
+2026-12-07T12:05:57.933+09:00  INFO 177972 --- [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-07T12:05:57.963+09:00  INFO 177972 --- [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.1.Final
+2026-12-07T12:05:58.214+09:00  INFO 177972 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+
+5) P (Pooling)
+2026-12-07T12:05:58.232+09:00  INFO 177972 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-07T12:05:56.619+09:00  INFO 177972 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@70f98f7a
+2026-12-07T12:05:56.620+09:00  INFO 177972 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-07T12:05:56.669+09:00  INFO 177972 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+
+* DataBase info
+	Database JDBC URL [jdbc:mysql://localhost:3306/my_emp?serverTimezone=Asia/Seoul&characterEncoding=UTF-8]
+	Database driver: MySQL Connector/J
+	Database dialect: MySQLDialect
+	Database version: 26.7
+	Default catalog/schema: my_emp/undefined
+	Autocommit mode: undefined/unknown
+	Isolation level: REPEATABLE_READ [default REPEATABLE_READ]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+
+
+# Emp
+
+@Getter
+@Setter
+@NoArgsConstructor // 기본 생성자 (반드시!)
+@AllArgsConstructor
+-> Lombok
+
+
+
+
+
+
+

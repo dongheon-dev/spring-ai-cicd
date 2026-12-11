@@ -1,0 +1,121 @@
+Day04
+
+1. @Aspect 어노테이션 기반 AOP 의 선언 방식과 동작 구조를 이해하고 기존 XML 기반 AOP 설정 방식과 비교하여 구현할 수 있다.
+
+2. Advice 의 5가지 유형 (@Before, @After, @AfterReturning, @AfterThrowing, @Around) 의 실행 시점과 특징을 이해하고 목적에 맞게 적용할 수 있다.
+
+3. Pointcut 표현식 (execution, within, @Annotation 등) 을 활용하여 패키지, 클래스, 메소드 및 어노테이션 단위로 AOP 적용 대상을 지정할 수 있다.
+
+4. JoinPoint 와 ProceedingJoinPoint 의 차이를 이해하고 메소드 정보, 매개변수, 반환값 및 실행 흐름을 제어할 수 있으며, @Configuration, @EnableAspectJAutoProxy 를 활용하여 JavaConfig 기반 AOP 를 구현할 수 있다.
+
+5. AOP 의 실무 활용 사례 (Logging, Security, Transaction, Performance Monitoring) 를 이해하고 메소드 실행 시간 측정, 로그 기록 및 예외 처리 등의 공통 기능을 구현할 수 있다.
+
+-----
+
+@ Spring.io
+
+1. 
+The IoC Container
+
+2.
+Aspect Oriented Programming with Spring
+Spring AOP APIs
+
+3.
+Data Access
+
+4.
+Web on Servlet Stack
+
+추가.
+Testing
+
+Language Support
+
+-----
+
+Proxy 패턴 : disp()가 호출되면 실제 이미지 객체 Img를 만들어 view()에 표시 작업을 맡긴다
+=> ImageProxy가 실제 이미지 객체 Img를 대신해 요청을 먼저 받고, Img를 언제 만들고 호출할지 결정하는 구조  
+=> 프록시의 역할은 접근을 제어하는 것이고, 이 예제에서 제어하는 것은 실제 객체의 생성 시점
+
+
+class ImageProxy {
+    private final String filename;
+    private Img realimg;
+
+    ImageProxy(String filename) {
+	// 프록시 생성 시에는 파일명만 저장
+	this.filename = filename;
+    }
+
+    // Wrapper
+    void disp() {
+	// 실제 호출 시점에 생성한다.
+	realimg = new Img(filename);
+	// 실제 객체에 표시 작업을 맡김
+	realimg.view();
+    }
+}
+
+-----
+
+@ 02.Spring-Framework-AOP.pdf
+# page.31
+
+Part 3
+
+@ SpringAOP (project)
+# package com.test02
+
+Person 으로 다형성 구조 생성
+
+Instructor | Student : 핵심
+MyAspect : 공통
+
+
+-----
+
+@ SpringAOP/notice/notice.txt
+
+OOP 의 한계 : 수직적 분해는 강하지만 수평 로직은 한계를 가진다.
+		ㄴ 도메인이나 역할분담 책임
+
+
+
+@ SpringAOP (project)
+
+# beans04.xml
+(1) XML 기반 AOP (Legacy)
+
+# beans03.xml
+(2) @Aspect annotation 기반
+
+# beans02.xml
+(3) Proxy 기반 AOP (MethodInterceptor) : 스프링 컨테이너가 bean 을 초기화 할 때 실행 적용 대상을 자동으로 감싼다. (Wrapper)
+	Advisor 스캔 (myAdvisor) | JdkRegexpMethodPointcut 포인트컷 매핑검사 | 프록시 자동 생성 (Weaving 준비)
+	Spring AOP 에서 DefaultAdvisorAutoProxyCreate 는 Advisor + Pointcut + Advice 를 자동으로 찾아 조건에 맞는 target bean 에 proxy 객체를 자동으로 생성해주는 '자동 프록시 생성기' 이다.
+	DefaultAdvisorAutoProxyCreate = Advisor + Pointcut + Advice
+
+
+@ 02.Spring-Framework-AOP.pdf
+# page.6
+
+OOP 의 한계
+
+
+# page.7
+
+출석체크 : before advice
+퇴실체크 : after advice
+
+JoinPoint : classWork() 실행
+- 강사나 학생의 classWork() 가 실행되는 지점
+- Advice 가 개입할 수 있는 실행 지점
+- 메소드 실행
+
+
+@ SpringAOP (project)
+# package com.test02
+
+코드에 작성!
+

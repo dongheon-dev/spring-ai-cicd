@@ -1,0 +1,247 @@
+
+Day02
+
+1. Spring Bean 설정 방식 (XML, Annotation, JavaConfig) 의 특징과 차이점을 이해하고 설정 방식에 따라 객체를 등록하고 관리할 수 있다.
+  XML : beans.xml <bean> 태그에 클래스 지정 (기존 프로젝트에서 bean 을 xml로 관리하거나, bean 구성만 추출해서 병합할 때 사용)
+  Annotation : 클래스에다가 @Component 를 붙이고 패키지를 스캔 (직접 작성한 클래스를 컴포넌트 스캔하고자 할 때, 프로그램간에 페이지 변환)
+  JavaConfig : AppConfig 등의 설정 클래스를 만들고 @Bean 메소드에 객체를 생성해서 리턴 (외부 라이브러리 객체 등록, 생성옵션을 지정)
+
+
+2. Annotation 기반 Bean 등록 방식을 이해하고 @Component, @Controller, @Service, @Repository 및 @ComponentScan 을 활용하여 계층별 객체를 자동으로 등록 할 수 있다.
+
+3. 의존성 자동 주입 (Autowiring) 의 개념을 이해하고 @Autowired, @Qualifier, @Primary 를 활용하여 의존 객체를 선택하고 주입할 수 있다.
+
+4. JavaConfig 기반 Bean 설정 방식을 이해하고 @Configuration, @Bean 을 활용하여 Java 클래스에서 객체 생성 및 의존관계를 설정할 수 있다.
+
+5. Bean 의 생명주기 (Lifecycle) 와 Scope 의 개념을 이해하고 singleton, prototype 의 객체 생성 및 관리 방식과 @PostConstruct, @PreDestroy 를 활용한 초기화, 소멸 처리를 구현할 수 있다.
+
+-----
+
+
+@ Spring.io 
+# The IoC Container
+
+Section Summary
+- Introduction to the Spring IoC Container and Beans	: 객체생성, 연결, 생명주기 를 스프링 컨테이너가 담당 (IoC, 제어의 역전), 관리되는 객체 (Bean)
+- Container Overview					: BeanFactory 와 ApplicationContext 가 설정 메타데이터를 읽어서 Bean 을 조립하고 관리하는 컨테이너 구조 (Container = BeanFactory + ApplicationContext)
+- Bean Overview						: Container 가 인스턴스화, 관리, 조립 하는 객체 정의 (클래스, 이름|id, 의존성, 스코프 등등)
+- Dependencies						: Bean 협력관계, 생성자 | Setter 주입 (DI) 의 값 전달 및 설정, 의존성
+- Bean Scopes						: Bean 의 생명주기와 공유 범위 singleton, prototype, application, context, session, request, websocket 등
+- Customizing the Nature of a Bean			: Bean 의 초기화, 소멸 콜백 + Aware 인터페이스 활용
+- Bean Definition Inheritance				: 상속의 개념
+- Container Extension Points				: 컨테이너 동작, 확장
+=====
+- Annotation-based Container Configuration		: @선언 | 관리 | 확장 | 환경설정 등 @로 선언하는 방법
+- Classpath Scanning and Managed Components		: 내부 기본 @과 로직 흐름 MVC 관리 패턴 접근 방법
+- Using JSR-330 Standard Annotations			: 자바 표준 어노테이션 (@Inject -생성자, 필드, 메서드 의존성- , @Named-이름으로 주입할 Bean-) + SpringDI 에 연동하는 방식 -> Spring (ver.6) + SpringBoot (ver.3) -> import jakarta.*;
+- Java-based Container Configuration			: @Bean, @Configuration 등으로 컨테이너 설정
+- Environment Abstraction				: 프로필(환경파일, 속성파일)을 추상화 작업
+- Registering a LoadTimeWeaver				: 클래스가 JVM 에 로드 되는 시점에 바이트를 가공 (AOP 등) 할 수 있도록 위버를 등록하는 방법
+- Additional Capabilities of the ApplicationContext	: 메시지 국제화 | 리소스 로딩 | 이벤트 발행 등의 기능 제공 방법
+- The BeanFactory API					: IoC 핵심 인터페이스
+
+( https://docs.spring.io/spring-framework/reference/core/beans.html )
+
+
+# Container Overview 
+
+Container = BeanFactory (객체들) + ApplicationContext (어플리케이션 설정)
+
+org.springframework.beans = 객체
+
+org.springframework.context = 어플리케이션 설정
+
+
+
+class Test {
+  private Test(){}
+}
+
+Test myTest = new Test // 불가
+
+<bean id="myTest" class="Test" /> // 가능
+
+* 호출의 개념이 아니라 설정이다!! (singleton)
+
+
+Spring Bean 설정 방식 (XML, Annotation, JavaConfig)
+
+ex)
+package com.test;
+
+public class MessageService {
+    public String hello() {
+	return "안녕";
+    }
+}
+
+
+case 1) XML : 
+beans.xml 
+	<bean id="messageService" class="com.test.MessageService">
+main
+	ApplicationContext context = new ClassPathXmlApplicationContext("beans.xml");
+
+
+case 2) Annotation :
+@Component
+public class MessageService {
+
+main
+	ApplicationContext context = new AnnotationConfigApplicationContext("com.test");
+
+
+case 3) JavaConfig : beans.xml에 해당하는 설정 클래스를 하나 만들고 @Configuration, @Bean 을 선언한다.
+
+@Configuration
+public class JavaConfig {
+
+    @Bean
+    public MessageService messageService() {
+	return new MessageService();
+    }
+
+    @Bean
+    public MessageService messageService02() {
+	// <bean id="messageService02" class="com.test.MessageService">
+	return new MessageService();
+    }
+}
+
+ApplicationContext context = new AnnotationConfigApplicationContext(JavaConfig.class);
+
+
+
+# Bean Overview	
+
+( https://docs.spring.io/spring-framework/reference/core/beans/definition.html )
+
+
+
+@ 01.Spring-Framework-Core.pdf
+# page.17
+
+BeanFactory 와 ApplicationContext 가 설정 메타데이터를 읽어서 Bean 을 조립하고 관리하는 컨테니ㅓ 구조
+ㄴ Container = BeanFactory (객체들) + ApplicationContext (어플리케이션 설정)
+
+IoC : 개발자가 직접 new 를 만들지 않고, 외부에서 완성된 객체를 받아서 실행한 담당!! (원리)
+DI : 생성자나 메소드를 통해 외부에서 주입받는다. (구현 기법)
+container 기반 : BeanFactory 가 bean 생성, 조회 같은 IoC 기능을 제공하고, ApplicationContext 가 설정 등의 부가 기능(이벤트, 국제화, 리소스)을 제공한다. (실행 주체)
+
+// IoC
+class Profile {
+    private finall Address addr;
+
+    public Profile(Address addr) {
+	this.addr = addr;
+    }
+}
+
+
+Address a = new Address();
+Profile f = new Profile(a);	// DI
+
+
+
+
+@ GoF_Design_Patterns_23.pdf
+# page.82
+
+factory method pattern : 객체를 생성할 떄 어떤 클래스를 만들지 하위클래스가 결정하도록 위임
+- 생성자를 직접 호출하지 않고 팩토리 메서드에게 위임
+- 생성 코드와 실제 사용 코드의 결합도를 나줓ㄴ다.
+
+
+
+@ 01.Spring-Framework-Core.pdf
+# page.22
+
+객체 생성. 생명주기 관리 주도권이 프레임워크 / 컨테이너로 넘어간 원리 !!
+has-a / new 없음
+
+
+
+@ Spring.io 
+# The IoC Container
+
+Spring IoC Container 는 bean 설정을 읽고, 객체를 생성하고, 의존성을 주입하고 초기화한다.
+ㄴ singleton, prototype 은 언제 객체를 생성하고, 같은 객체를 리턴하는 지의 유무에 있다.
+
+* Spring IoC Container 가 bean을 관리하는 과정
+bean 등록 설정 (XML, @Component 스캔, @Bean) 
+-> Spring IoC Container Bean 정의 등록 <bean /> 
+-> 객체 생성 (생성자 의존성 전달, 메소드, 필드)
+-> 초기화 콜백 (@PostConstructor)
+-> getBean 으로 리턴
+-> Bean Scopes (Singleton -컨테이너별로 한 개 공유 | Prototype - 요청할 때 마다 새 객체)
+-> (@PreDestroy) 소멸
+
+
+
+# Bean Overview
+
+<bean name="a" id="test" class="Test" scope="singleton"/>
+<bean name="b" class="Test" scope="singleton"/>
+<bean name="c" class="Test" scope="singleton"/>
+
+@Bean(name={"a", "b", "c"}, scope="singleton")
+class Test{
+    public Test test() {
+	return new Test();
+    }
+}
+
+Test test = new Test();
+
+Test a = test;
+Test b = test;
+Test c = test;
+
+* factory-method 를 만들 경우 : 생성과정에서 로직 분기, 분류 | 외부 라이브러리 | 테스트용 | 추가, 수정 단일코드 작성 등
+  factory-bean | id | name 등의 선언 방법
+  static, non-static factory-method 선언 방법
+
+
+
+# Dependencies
+
+매개인자로 타입이 혼용되었을 경우 (index | type | name -파라미터 이름- | ref)
+
+
+
+# Bean Scopes : Bean 객체를 어느 범위에서 고유할 지 정하는 설정
+  = 객체를 공유하는 범위
+  = Bean의 생명주기와 공유 범위
+
+singleton (default) : 컨테이너별로 한 개 공유
+prototype  : 컨테이너에 Bean 요청할 떄 마다 새 객체 생성
+application(context) : 웹 어플리케이션의 ServletContext 안에서 공유
+session : HTTP session 에서 같은 객체 공유
+request : HTTP request 에서 같은 객체 공유
+websocket : 하나의 session 에서 같은 객체 공유 = 연결별 상태 객체
+
+* Bean Scopes 선언방법 : 어노테이션 등록에서는 클래스에, JavaConfig 에서는 @Bean 메서드에 @Scope 로 선언한다. xml 은 <bean scope=""/>
+
+ex)
+
+@Component
+@Scope("prototype")
+class Test {
+}
+
+<bean id="test" class="Test" scope="prototype"/>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

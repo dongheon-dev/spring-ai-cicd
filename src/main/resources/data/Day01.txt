@@ -1,0 +1,224 @@
+Template Method pattern
+
+Visitor pattern
+
+@ GoF_Design_Patterns_23.pdf
+# page.77
+
+여러 종류의 객체에 적용할 작업을 별도의 클래스로 모으는 행동패턴
+
+- 탐색기에서 파일과 폴더에 대해 목록 출력, 크기 등을 합계 같은 작업 시 각각 방문자를 만들 수 있다.
+
+
+# page.78
+
+Visitor (I) // 방문자 인터페이스
+
+Element (I) // 방문 대상 인터페이스
+
+Book, Fruit // 구체 클래스
+ㄴaccept() 안에서 방문자 인터페이스의 visit() 호출해서 구체적인 자기 타입 (this) 을 방문자에게 전달한다.
+
+
+* 작성방법
+1. 개체의 데이터구조 (구체 클래스) 와 수행할 작업 (구체 방문자) 를 분리한다.
+2. 기존 요소 클래스를 수정하지 않아도 새로운 방문자 (기능) 를 추가할 수 있다.
+
+ex)
+java.nio.SimpleFileVisitor
+
+FileVisitor.visitFile()
+
+(
+https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/SimpleFileVisitor.html
+
+https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/FileVisitor.html#visitFile(T,java.nio.file.attribute.BasicFileAttributes)
+
+https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/FileVisitResult.html
+)
+
+
+* File과 Folder는 각자 데이터만 가지고 있고, accept(sizeVisitor)를 통해 SizeVisitor가 각 타입에 맞는 출력(visit(File) / visit(Folder))을 수행하는 방문자 패턴을 만들어 보자.
+  하위 계층 구조 없이 단일 폴더 (1개), 단일 파일 (1개) 만 두고 사이즈를 출력하는 방문자 패턴
+
+
+package com.sec11.Visitor;
+
+// 1. 방문자 인터페이스: 파일과 폴더 각각을 방문할 때 할 일 정의
+interface Visitor {
+    void visit(File file);
+    void visit(Folder folder);
+}
+
+// 2. 요소 인터페이스: 방문자를 받아들이는 창구
+interface Element {
+    void accept(Visitor visitor);
+}
+
+// 3. 단일 파일 클래스
+class File implements Element {
+    final String name;
+    final int size; 
+
+    File(String name, int size) {
+        this.name = name;
+        this.size = size;
+    }
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visit(this);
+    }
+}
+// 4. 단일 폴더 클래스 (자신의 크기/정보를 가짐)
+class Folder implements Element {
+    final String name;
+    final int size; // bytes
+
+    Folder(String name, int size) {
+        this.name = name;
+        this.size = size;
+    }
+
+    @Override
+    public void accept(Visitor visitor) {
+        visitor.visit(this); 
+    }
+}
+
+// 5. 구체 방문자: 파일과 폴더의 사이즈를 출력
+class SizeVisitor implements Visitor {
+    @Override
+    public void visit(File file) {
+        System.out.println("파일 [" + file.name + "] 크기: " + file.size + " bytes");
+    }
+
+    @Override
+    public void visit(Folder folder) {
+        System.out.println("폴더 [" + folder.name + "] 크기: " + folder.size + " bytes");
+    }
+}
+public class TestSingleVisitor {
+    public static void main(String[] args) {
+        Element file = new File("note.txt", 500);
+        Element folder = new Folder("docs", 2048);
+        Visitor sizeVisitor = new SizeVisitor();
+        file.accept(sizeVisitor);
+        folder.accept(sizeVisitor);
+	// File 과 Folder 는 각각의 데이터만 가지고 있고, accept(sizeVisitor) 를 통해 sizeVisitor 가 각 타입에 맞는 출력 ( visit(File) | visit(Folder) 을 수행한다.
+    }
+}
+
+
+
+-----
+
+
+Day01
+
+
+1. Spring Framework 의 개념과 핵심 구조를 이해하고 객체지향 설계 원칙 및 디자인 패턴과의 연관성을 설명할 수 있다.
+
+2. IoC (Inversion of Control, 제어의 역전) 의 개념을 이해하고 객체 생성 및 생명주기 관리의 제어권을 Spring 컨테이너에 위임하는 구조를 설명할 수 있다.
+
+3. DI (Dependency Injection, 의존성 주입) 의 개념을 이해하고 생성자 주입 (Constructor Injection), Setter 주입을 활용하여 객체 간 결합도를 낮추는 구조를 구현할 수 있다.
+
+4. Spring IoC Container (ApplicationContext) 와 Bean 의 개념을 이해하고 XML 기반 Bean 등록, 의존성 주입 및 싱글톤 (Singleton) 관리 방식을 구현할 수 있따.
+
+5. Java 객체 직접 생성 (new) 방식과 Spring DI 방식을 비교하고 인터페이스와 다형성을 활용하여 유지보수성과 확장성이 높은 객체지향 프로그램을 구현할 수 있다.
+
+-----
+
+@ 01.Spring-Framework-Core.pdf
+# page.16
+
+Java 단위 : .class
+Spring 단위 : @Bean | <bean/>
+
+
+@ Spring.io 
+# The IoC Container
+
+Section Summary
+- Introduction to the Spring IoC Container and Beans	: 객체생성, 연결, 생명주기 를 스프링 컨테이너가 담당 (IoC, 제어의 역전), 관리되는 객체 (Bean)
+- Container Overview					: BeanFactory 와 ApplicationContext 가 설정 메타데이터를 읽어서 Bean 을 조립하고 관리하는 컨테이너 구조 (Container = BeanFactory + ApplicationContext)
+- Bean Overview						: Container 가 인스턴스화, 관리, 조립 하는 객체 정의 (클래스, 이름|id, 의존성, 스코프 등등)
+- Dependencies						: Bean 협력관계, 생성자 | Setter 주입 (DI) 의 값 전달 및 설정, 의존성
+- Bean Scopes						: Bean 의 생명주기와 공유 범위 singleton, prototype, application, context, session, request, websocket 등
+- Customizing the Nature of a Bean			: Bean 의 초기화, 소멸 콜백 + Aware 인터페이스 활용
+- Bean Definition Inheritance				: 상속의 개념
+- Container Extension Points				: 컨테이너 동작, 확장
+=====
+- Annotation-based Container Configuration		: @선언 | 관리 | 확장 | 환경설정 등 @로 선언하는 방법
+- Classpath Scanning and Managed Components		: 내부 기본 @과 로직 흐름 MVC 관리 패턴 접근 방법
+- Using JSR-330 Standard Annotations			: 자바 표준 어노테이션 (@Inject -생성자, 필드, 메서드 의존성- , @Named-이름으로 주입할 Bean-) + SpringDI 에 연동하는 방식 -> Spring (ver.6) + SpringBoot (ver.3) -> import jakarta.*;
+- Java-based Container Configuration			: @Bean, @Configuration 등으로 컨테이너 설정
+- Environment Abstraction				: 프로필(환경파일, 속성파일)을 추상화 작업
+- Registering a LoadTimeWeaver				: 클래스가 JVM 에 로드 되는 시점에 바이트를 가공 (AOP 등) 할 수 있도록 위버를 등록하는 방법
+- Additional Capabilities of the ApplicationContext	: 메시지 국제화 | 리소스 로딩 | 이벤트 발행 등의 기능 제공 방법
+- The BeanFactory API					: IoC 핵심 인터페이스
+
+( https://docs.spring.io/spring-framework/reference/core/beans.html )
+
+
+# Introduction to the Spring IoC Container and Beans
+
+org.springframework.beans
+org.springframework.context
+
+(
+https://docs.spring.io/spring-framework/reference/core/beans/introduction.html
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/beans/package-summary.html
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/context/package-summary.html
+)
+
+
+# Container Overview
+
+org.springframework.beans : 객체
+org.springframework.beans.factory.BeanFactory : 모든 유형의 객체를 관리할 수 있는 최상위 인터페이스
+
+Object getBean(String name)
+<T> T getBean(String name, Class<T> requiredType)
+
+ListableBeanFactory and/or BeanFactoryUtil
+
+(
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/beans/factory/BeanFactory.html
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/beans/factory/BeanFactory.html#getBean(java.lang.String)
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/beans/factory/BeanFactory.html#getBean(java.lang.String,java.lang.Class)
+)
+
+
+org.springframework.context : 어플리케이션 설정 = BeanFactory + 파일리소스 + 이벤트 + 국제화 + 컨텍스트 상속관리
+org.springframework.context.ApplicationContext : 
+
+ㄴ ConfigurableApplicationContext : application
+   ConfigurableWebApplicationContext, WebApplicationContext : web application
+
+* 구체 클래스 3가지 형태 (현재 web 제외)
+(Annotation) AnnotationConfigApplicationContext : @Configuration, @ComponentScan 등 @으로 .class설정
+(XML) ClassPathXmlApplicationContext : classpath 경로 기준으로 xml을 읽어 bean 생성
+(File) FileSystemXmlApplicationContext : 파일시스템 (file://) 경로 기준의 xml
+
+Generic~ : type
+Static~, Groovy~ : 대용량 파일을 원격으로
+
+(
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/context/ApplicationContext.html
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/context/annotation/AnnotationConfigApplicationContext.html
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/context/support/ClassPathXmlApplicationContext.html
+
+https://docs.spring.io/spring-framework/docs/7.0.8/javadoc-api/org/springframework/context/support/FileSystemXmlApplicationContext.html
+)
+
+
+# Bean Overview	
+
+( https://docs.spring.io/spring-framework/reference/core/beans/definition.html )
+

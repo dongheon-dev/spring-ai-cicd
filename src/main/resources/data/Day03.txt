@@ -1,0 +1,350 @@
+Day03
+
+1. AOP (Aspect Oriented Programming, 관점 지향 프로그래밍) 의 개념과 필요성을 이해하고 핵심 관심사 (Core Concern) 와 횡단 관심사 (Cross-Cutting Concern) 의 차이를 설명할 수 있다.
+
+2. IoC, DI, AOP 의 개념과 연관성을 이해하고 객체 생성, 의존성 관리 및 공통 관심사를 분리하는 Spring Framework 의 핵심 설계 원리를 설명할 수 있다.
+
+3. AOP 의 핵심 구성 요소인 Aspect, Advice, Pointcut, JoinPoint, Advisor, Target, Proxy 의 역할과 상호작용 구조를 이해하고 설명할 수 있다.
+
+4. 프록시 패턴 (Proxy Pattern) 과 Spring AOP 의 연관성을 이해하고 JDK Dynamic Proxy 와 CGLIB 기반의 프록시 객체 생성 및 메소드 호출 원리를 설명할 수 있다.
+
+5. XML 기반 AOP 설정 (aop:config, aop:aspect, aop:pointcut) 을 활용하여 비즈니스 로직과 공통 관심사를 분리하고 메소드 실행 전후에 부가 기능을 적용할 수 있다.
+
+-----
+
+@ 01.Spring-Framework-Core.pdf
+# page.17
+
+IoC : 원리
+DI : 구현 기법
+Container : 실행 주체
+
+
+# page.32
+
+필요한 의존 객체를 외부에서 넣어주어 결합도를 낮추는 구현 기법
+
+원리 : .class code = IoC
+구현 기법 : .xml | @ = <bean/> = DI
+(컨테이너 실행 주체 : main 에서 확인)
+설정을 바탕으로 Bean 을 만들고 연결해주는 실행 주체 : 컨테이너 (BeanFactory, ApplicationContext) 실행주체 -> main에서 확인
+
+
+다형성 -> 기본 패턴 -> IoC Container, DI
+
+
+
+@ Day02.notice
+# 2. Annotation 기반 {Bean 등록 방식}
+
+- class 위에 사용
+  @Component : 컴포넌트 스캔으로 빈 등록
+  @Controller, @Service (BIZ), @Repository (DAO) : MVC
+
+  @ComponentScan : 컴포넌트를 검색할 패키지 범위 설정
+
+
+# 3. 의존성 자동 주입
+
+- (class | method) 위에 사용
+  @Autowired : 생성자, 필드, 세터 등에 선언, 의존 자동주입
+  @Qualifier : 주입할 빈의 후보를 줄여주는 역할
+  @Primary : 우선 선택
+
+
+# 4. JavaConfig
+
+- class 위
+  @Configuration
+
+- method 위
+  @Bean
+
+
+# 5. Bean의 생명주기
+- class
+  @Scope : singleton | prototype
+
+- method
+  @PostConstruct : 빈 초기화 메소드 위에 선언. 의존성 주입이 끝난 후 실행
+  @PreDestroy : 소멸 메소드 위에 선언. 
+
+
+
+
+@ 01.Spring-Framework-Core.pdf
+# page.33
+
+// POJO
+class Score {
+    private String name;
+    private int kor;
+    private int eng;
+    private int math;
+    private int tot;
+
+    // constructor
+
+    // getter setter
+}
+
+
+// Spring
+class Score {
+    private String name;
+    private static final Jumsu jumsu;
+
+    public Score(String name, Jumsu jumsu) {
+	this.name = name;
+	this.jumsu = jumsu;
+    }
+}
+
+
+
+# page.48
+
+오늘 접속한 회원명 : 누적 (singleton)
+
+현재 접속한 회원명 : 세션 개수 (prototype)
+
+
+
+# page.50
+
+JSR-250 표준 어노테이션
+@Resource : name으로 지정한 빈을 찾아서 주입
+
+
+
+# page.55
+
+FactoryBean : 사용자 빈 -> JNDI -> DB 객체 찾아올 떄!
+
+여러 개의 DB 연결을 각각의 Type 형으로 관리할 때 사용
+
+JNDI (Java Naming Directory Interface)
+= Java APPlication 이 이름을 통해 객체나 리소스, 디렉토리 정보를 찾아서 사용할 수 있게 해주는 표준 API
+
+ex) 
+// 하드코딩 대신 논리적인 이름 (WAS 설정에 따라 명명)
+java:cmp/env/jdbc/mySqlConnection
+java:cmp/env/jdbc/myOracleConnection
+
+-> Naming Service + Directory Service
+
+
+DataSource ds = (DataSource) context.lookup("java:cmp/env/jdbc/myOracleConnection
+");
+
+
+// spring
+<jee:jndi-lookup id="" jndi-name="">
+
+
+
+# page.58~59 : test 수업 따로!
+
+
+
+# page.60 
+
+싱글톤 내부 저장소 + 스레드 안정성 + 성능 최적화
+
+
+스프링 싱글톤 빈 : IoC 컨테이너가 관리하고, DI로 결합도를 낮추고, 스프링 컨테이너 (APPlication) 단위로 실행된다.
+
+
+
+
+@ spring.io
+
+# Dependencies
+
+<bean id="myDataSource" class="org.apache.commons.dbcp.BasicDataSource" destroy-method="close">
+	<!-- results in a setDriverClassName(String) call -->
+	<property name="driverClassName" value="com.mysql.jdbc.Driver"/>
+	<property name="url" value="jdbc:mysql://localhost:3306/mydb"/>
+	<property name="username" value="root"/>
+	<property name="password" value="misterkaoli"/>
+</bean>
+
+
+// 변환하면 
+
+package org.apache.commons.dbcp
+
+class BasicDataSource {
+
+    setDriverClassName() {}
+
+    setUrl() {}
+
+    setUsername() {}
+
+    setPassword() {}
+
+    // ...
+}
+
+
+
+
+
+idref : bean 의 이름을 검증
+
+
+
+Inner Beans
+
+class Person {
+    setName() {}
+    setAge() {}
+}
+
+setTarget(Person person) {}
+
+
+
+
+depends on ~ method injection 까지
+
+
+1. depends-on을 통한 빈 초기화 순서 제어 
+// beanOne 이 초기화 되기 전에 manager 빈을 먼저 생성 및 초기화로 순서 제어
+<bean id="beanOne" class="ExampleBean" depends-on="manager"/>
+<bean id="manager" class="ManagerBean" />
+
+
+2. @Lazy를 통한 지연 초기화(Lazy Initialization)
+// 스프링 컨테이너 시작시 바로 생성하지 않고, 실제로 빈이 처음 요청될 떄 생성해라
+@Bean
+@Lazy
+ExpensiveToCreateBean lazy() {
+	return new ExpensiveToCreateBean();
+}
+// 싱글톤 정책 컨테이너 시작시점에 즉시 생성
+@Bean
+AnotherBean notLazy() {
+	return new AnotherBean();
+}
+
+3. ApplicationContextAware로 prototype 빈 매번 조회
+// Spring-API imports
+import org.springframework.beans.BeansException;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationContextAware;
+
+// CommandManager 인 싱글톤 빈 안에서 매번 요청할 떄 마다 새로운 프로토타입의 빈  (Command) 을 사용하기 위한 구문
+public class CommandManager implements ApplicationContextAware {
+
+        // 스프링 컨테이너
+	private ApplicationContext applicationContext;
+
+	public Object process(Map commandState) {
+		// 매번 호출할 떄 마다 command 빈이 호출된다.
+		Command command = createCommand();
+		// 프로토타입으로 변경
+		command.setState(commandState);
+		return command.execute();
+	}
+
+	protected Command createCommand() {
+		// 컨테이너에서 'command' 를 직접 호출 -> getBean() 으로 다른 빈을 조회
+		return this.applicationContext.getBean("command", Command.class);
+	}
+
+	// 리소스 조회 추가 코드
+	public String readResource() {
+	    return new String(context.getResource("a.txt").getInputStream().readAllBytes(),  StandardCharsets.UTF_8);
+	}
+
+	public void setApplicationContext(
+			ApplicationContext applicationContext) throws BeansException {
+		this.applicationContext = applicationContext;
+	}
+}
+
+* ApplicationContextAware : 스프링 초기화 과정에서 setApplicationContext() 를 호출하도록 구현되며 Spring 빈이 관리하도록 구성되어있다.
+-> getBean() 으로 다른 빈을 조회 | 어플리케이션 이벤트 연동 | 리소스 조회 | 다국어 메시지 조회 등
+
+4. @Lookup 메서드 주입으로 prototype 빈 조회 
+// 추상 메소드를 동적으로 구현 
+// -> 스프링이 CommandManager 의 하위 클래스를 만들어 createCommand() 를 재정의 한다.
+// -> Command command = createCommand(); 를 호출할 떄 마다 myCommand 빈을 조회한다.
+// 싱글톤 CommandManager 에서 실행할 떄 마다 새 명령 객체가 필요하다면 myCommand 를 프로토타입으로 등록하고 @Lookup 으로 가져온다.
+public abstract class CommandManager {
+	public Object process(Object commandState) {
+		Command command = createCommand();
+		command.setState(commandState);
+		return command.execute();
+	}
+
+	@Lookup("myCommand")
+	protected abstract Command createCommand();
+}
+
+
+* @Lookup 이 없으면???
+
+@Bean
+Command myCommand() {
+    return new Command();
+}
+
+
+
+
+@ 02.Spring-Framework-AOP.pdf
+# page.3
+
+version 을 많이 탄다!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

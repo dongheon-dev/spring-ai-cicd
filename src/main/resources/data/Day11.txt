@@ -1,0 +1,163 @@
+Day11
+
+1. Spring MVC (Model-View-Controller) 의 개념과 아키텍처를 이해하고 DispatcherServlet, HandlerMapping, HandlerAdapter, ViewResolver 의 역할과 Front Controller 패턴 기반의 웹 요청, 응답 처리 흐름을 설명할 수 있다.
+
+2. Spring Boot 의 개념과 특징을 이해하고 기존 Spring Framework 와의 차이점, 자동 설정 (Auto Configuration), Starter Dependency, 내장 서버 (Embedded Server), @SpringBootApplication 의 역할을 설명할 수 있다.
+
+3. Spring MVC 의 주요 클래스 및 인터페이스인 Model, ModelMap, ModelAndView, View, ResponseEntity 의 역할을 이해하고 데이터 전달 및 화면 처리 방식(모델, 뷰 이름 리턴 -> 뷰 렌더링) 을 구현할 수 있다.
+
+4. 웹 요청 및 응답 처리 어노테이션을 활용하여 웹 애플리케이션을 구현할 수 있다. (@Controller, @RestController, @RequestMapping, @GetMapping, @PostMapping, @RequestParam, @PathVariable, @ModelAttribute, @RequestBody, @ResponseBody )
+
+5. Spring Boot + Spring MVC + Spring Data JPA 의 통합 구조를 이해하고 Controller -> Service -> Repository -> DB 의 계층별 역할과 Thymeleaf 기반 화면 처리 및 REST API 기반 데이터 처리 흐름을 구현할 수 있다.
+
+-----
+
+@ notice
+# 1.
+
+- 요청이 어떤 메소드로 연결될까?
+  브라우저요청 -> DispatcherServlet -> 핸들러 검색 실행 -> 모델, 뷰 이름 리턴 -> 뷰 렌더링 -> Http 응답
+  HttpRequest -> DispatcherServlet -> HandlerMapping + HandlerAddapter -> ViewResolver -> HttpResponse
+
+
+- DispatcherServlet : 요청을 받아서 처리를 조율하는 Front Controller (ex. GET emp/7788)
+  HandlerMapping : 핸들러 검색
+  HandlerAdapter : 매개인자를 준비하고 핸들러 실행 (ex. 7788 사번을 empno 로 바인딩해서 메소드를 호출)
+
+
+# 2.
+
+- 웹 어플리케이션을 어떻게 실행할까? SpringFramework 는 DI 와 MVC 를 제공하고 SpringBoot 는 그 위에서 어플리케이션 설정과 실행을 간소화시켜서 연동한다.
+
+- Auto Configuration : 클래스패스, 설정값, 등록된 빈 등
+  Start Dependency : MVC 의존성 + 웹 서버, spring-boot-starter-web
+  Embedded Server : SpringApplication.run() 으로 어플리케이션 + 내장서버 실행
+  @SpringBootApplication : @SpringBootConfiguration + @EnableAutoConfiguration + @ComponentScan
+
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+(SpringLab04/SpringBootLab04Application.java)
+SpringApplication.run();
+
+
+// 시작
+2026-12-08T09:41:06.771+09:00  INFO 154672 --- [           main] com.sec01.SpringBootLab04Application     : Starting SpringBootLab04Application using Java 25.0.4.1 with PID 154672 (C:\Users\dongheon\Desktop\공유\수업\강사님\05_spring\JDBC\SpringLab04\target\classes started by dongheon in C:\Users\dongheon\Desktop\공유\수업\강사님\05_spring\JDBC)
+
+...
+
+// 웹서버
+2026-12-08T09:41:09.007+09:00  INFO 154672 --- [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-08T09:41:09.055+09:00  INFO 154672 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-08T09:41:09.100+09:00  INFO 154672 --- [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-08T09:41:09.287+09:00  WARN 154672 --- [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-08T09:41:09.492+09:00  INFO 154672 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+
+// 실행
+2026-12-08T09:41:09.496+09:00  INFO 154672 --- [           main] com.sec01.SpringBootLab04Application     : Started SpringBootLab04Application in 3.041 seconds (process running for 3.479)
+
+
+# 3.
+
+Model : 뷰에 전달할 데이터 추가 (ex. model.addAttribute("emp", emp); -> "emp" = emp) 
+ModelMap : 뷰에 전달할 데이터를 Map key=value 전달 (ex. modelMap.addAttribute("dept", dept); -> "dept": dept)
+ModelAndView : 모델데이터 + 뷰이름 (ex. new ModelAndView("emp/detail").addObject("emp", emp); )
+View : 모델데이터를 사용해서 화면 렌더링
+ResponseEntity<T> : Http 응답 상태코드, 헤더, 본문 지정 (ex. ResponseEntity.ok(empDto); )
+
+컨트롤러에서 요청 매칭된 메소드에서 작성된 코드 에서 return "emp/detail"; 작성하면 view 이름이다.
+
+
+# 4.
+
+값이 어디에서 들어올까?
+
+@RequestParam : 쿼리파라미터 등 요청된 파라미터를 인자로 바인딩 (ex. /emp?keyword="KING" -> keyword)
+@PathVariable : URL 경로 일부를 인자로 바인딩 (ex. /emp/7788 -> (@PathVariable int empno ))
+@ModelAttribute : 폼 필드 객체에 바인딩
+
+@RequestBody : 요청을 객체로 변환 JSON -> EmpRequest
+@ResponseBody : 리턴값을 HTTP 응답 본문에 기록 EmpResponse -> JSON
+
+
+# 5.
+
+- Controller -> EmpService.findById(7788) -> EmpRepository.findById(7788) -> DB
+  /emp?keyword="KING" 에서 검색어 바인딩 -> emp/7839 에서 같은 사원의 JSON 응답 확인
+
+- Thymeleaf 기반 화면 처리 : GET /emp/7782 -> 조회 결과를 Model 에 담고 emp/detail 리턴하고 HTML 로 이동
+  REST API : GET /api/emp/7782 -> 조회 결과를 응답 dto 담고 ResponseEntity 로 리턴 후 상태코드 + JSON 으로 리턴
+
+
+-----
+
+
+@ 04.Spring_MVC_vs_Boot.pdf
+# page.6
+
+Thymeleaf : Model + View + html
+
+Rest 컨트롤러 :
+  @RestController
+  @RequestBody
+  @ResponseBody
+
+DTO + ResponseEntity + 상태코드 + JSON
+
+
+# page.13
+
+DTO + ResponseEntity + 상태코드 + JSON
+
+HttpMessageConverter
+
+
+# page.14
+
+@RestController 반환 = @ResponseBody
+
+
+# page.18
+
+AbstractAnnotationConfigDispatcherServletInitializer : 3개의 메소드의 리턴값을 통해서 Spring 컨텍스트를 구성하고 DispatcherServlet 을 등록한다.
+
+return new Class<?>[] { RootConfig.class }; // 부모 컨텍스트
+return new Class<?>[] { WebConfig.class }; // 컨트롤러 + 요청 + MVC
+return new String[] { "/" }; // DispatcherServlet 등록 (매핑을 "/" 로 하겠다.)
+
+
+# page.21
+
+@ModelAttribute : 폼 필드를 객체에 바인딩
+
+@RequestMapping("/students") : 공통 경로
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

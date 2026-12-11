@@ -1,0 +1,93 @@
+Day09
+
+1. 트랜잭션 전파 (Transaction Propagation) 의 개념을 이해하고 @Transactional 이 선언된 메소드 간 호출 시 기존 트랜잭션의 참여 여부와 새로운 트랜잭션 생성 방식을 설명할 수 있다.
+- Propagation.REQUIRED : 기존 트랜잭션에 참여하고, 없으면 새로 생성
+- Propagation.REQUIERS_NEW : 기존 트랜잭션을 일시 중단하고, 독립적인 트랜잭션 생성
+
+2. 클래스 및 메소드 단위를 활용하여 트랜잭션과 롤백 정책을 설정할 수 있다.
+ㄴ @Transactional 설정 및 우선순위 (readOnly, Propagation, rollbackFor)
+   Spring 6.2+ @EnableTransactionManagement(rollbackOn = ALL_EXECPTION)
+
+3. 블로킹 (Blocking) 과 논블로킹(Non-blocking) 의 개념을 이해하고 JDBC, JdbcTemplate, MyBatis 기반 데이터 접근 방식과 R2DBC 기반 리액티브 데이터 접근 방식의 차이를 설명할 수 있다.
+
+4. R2DBC (Reactive Relational DataBase Connectivity) 의 개념과 동작 구조를 이해하고 DatabaseClient, R2DBC Driver 및 리액티브 스트림(Mono<T>, Flux<T>) 을 활용하여 관계형 데이터베이스에 논블로킹 방식으로 접근할 수 있다.
+
+5. ReactiveTransactionManager 와 TransactionalOperator 의 역할을 이해하고 Operator-style (연산자 방식) 과 Callback-style (콜백 방식) 을 활용하여 리액티브 데이터 처리 과정의 트랜잭션 범위를 지정할 수 있다.
+- Operator-style : work.as(tx::transactional)
+- Callback-style : tx.execute(status -> ...)
+
+-----
+
+@ JDBC/SpringJDBC_R2DBC
+# notice.txt
+
+SpringJDBC_R2DBC :
+  Person CRUD 를 블러킹 (JDBCTemplate) 과 R2DBC의 논블러킹 (DatabaseClient) 두 방식으로 구현하고, 실행할 때 모드를 선택해서 Mono, Flux 체인과 트랜잭션, 트랜잭션 이벤트 처리 의 차이를 비교하는 로직
+  - applicationContext.xml = (DataSource + JDBCTemplate) + (ConnectionFactory + R2dbcTransactionManager + DatabaseClient)
+  - DatabaseClient .sql() .bind() .map() .one() | .all() | .rowsUpdated() 체인을 CRUD 와 페이징 구현한다.
+  - @Transactional(transactionManager="..") 블로킹 | 리액티브 트랜잭션 관리자를 구분해서 지정한다.
+  - @TransactionEventListener(AFTER_COMMIT, ..) 와 TransactionalEventPublisher 로 커밋 이후 이벤트를 처리한다.
+
+
+
+# db.properties
+* 버전마다 다르다!
+r2dbc.url=r2dbc:mysql://root:1234@localhost:3306/my_emp?serverZoneId=Asia%2FSeoul
+							ㄴtimezone encoding
+
+
+* 나머지는 코드에!
+
+=====
+
+@ Day08
+
+1. MyBatis Core 의 개념과 데이터 접근 구조를 이해하고 기존 JDBC, Spring JdbcTemplate 과 MyBatis 의 SQL 실행 및 객체 맵핑 방식의 차이를 설명할 수 있다.
+
+2. mybatis-config.xml 을 활용하여 MyBatis 환경을 구성하고 SqlSessionFactory, SqlSession, Mapper 인터페이스의 역할과 SQL 실행 구조를 이해하고 활용할 수 있다.
+
+3. MyBatis-Spring 연동 구조를 이해하고 SqlSessionFactoryBean, SqlSession Template, MapperFactoryBean, MapperScannerConfigurer 를 활용하여 Spring DI 기반의 데이터 접근 계층을 구현할 수 있다.
+
+4. XML Mapper 와 Annotation 기반 SQL 맵핑 방식을 이해하고 resultType, resultMap, parameterType, #{}, ${} 의 차이와 활용 방법을 이해하여 CRUD 및 연관 데이터 조회를 구현할 수 있다.
+
+5. MyBatis 동적 SQL (Dynamic SQL) 의 주요 태그 (if, choose, when, otherwise, where, set, foreach, trim) 를 활용하여 다중 조건 검색 및 동적 SQL 을 구현하고 Spring 의 선언적 트랜잭션 관리와 연동할 수 있다.
+
+-----
+
+* SQL 개발자가 작성하고, Mapper 메소드를 호출하면 MyBatis 가 값을 바인딩하고 결과를 Java 객체로 맵핑된다.
+-> SQL 을 직접 동적 제어하고, 파라미터 바인딩과 조회 결과를 객체 변화로 리턴되기 때문이다.
+
+@ Day08.notice
+# 5.
+Dynamic SQL : 실행할 때 입력값에 따라 SQL 문장이 달라짐
+
+ex) 
+SELECT name, addr, phone FROM person WHERE name = ?;
+
+<select>
+  SELECT name, addr, phone
+  FROM person
+  <where>
+    <if test="name != null and name != ''">
+      name = #{name}
+    </if>
+  </where>
+</select>
+
+-> 조건절이 생기거나, 빠지는 등의 문장 구조 생성
+
+
+# 4.
+#{} : 값 바인딩
+${} : 문자열 대입
+
+
+@ 03.Spring_Data_Web.pdf
+# page.58
+
+spring-context : spring ioc container 
+spring-jdbc    : jdbcTemplate | datasourceUtils, 예외 등
+mybatis        : SqlSession, SqlSessionFactoryBuilder (Annotation)
+mybatis-spring : SqlSessionFactoryBean MapperScan
+commons-dbcp2  : pool
+

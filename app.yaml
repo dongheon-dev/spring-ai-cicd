@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: springboot-ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: springboot-ai
+  template:
+    metadata:
+      labels:
+        app: springboot-ai
+    spec:
+      containers:
+        - name: app
+          image: IMAGE_PLACEHOLDER
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: rag-data
+              mountPath: /app/data
+      volumes:
+        - name: rag-data
+          configMap:
+            name: rag-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: springboot-ai
+spec:
+  selector:
+    app: springboot-ai
+  ports:
+    - port: 8080
+      targetPort: 8080
+  type: ClusterIP
+
